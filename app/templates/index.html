@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GitHub Event Monitor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0d1117;
+      color: #c9d1d9;
+      min-height: 100vh;
+      padding: 2.5rem 1rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 600; color: #e6edf3; }
+    header p  { font-size: 0.8rem; color: #8b949e; margin-top: 0.3rem; }
+
+    .status {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0.5rem; font-size: 0.78rem; color: #8b949e; margin-bottom: 2rem;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #3fb950;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+    #countdown { font-weight: 700; color: #58a6ff; }
+
+    .feed {
+      max-width: 660px; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 0.7rem;
+    }
+
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      display: flex; align-items: flex-start; gap: 0.9rem;
+      animation: drop .25s ease;
+    }
+    @keyframes drop { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:none} }
+
+    .badge {
+      font-size: 0.62rem; font-weight: 700; padding: 0.22rem 0.55rem;
+      border-radius: 20px; letter-spacing: 0.4px; white-space: nowrap; flex-shrink: 0;
+    }
+    .PUSH         { background: #1a3558; color: #79c0ff; }
+    .PULL_REQUEST { background: #2d2250; color: #d2a8ff; }
+    .MERGE        { background: #162a22; color: #56d364; }
+
+    .body { flex: 1; }
+    .text { font-size: 0.88rem; line-height: 1.5; color: #c9d1d9; }
+    .text strong { color: #e6edf3; }
+    .text code {
+      background: #21262d; border: 1px solid #30363d; border-radius: 4px;
+      padding: .1em .35em; font-size: .8em; color: #79c0ff;
+    }
+    .time { font-size: 0.73rem; color: #8b949e; margin-top: 0.25rem; }
+
+    .empty {
+      text-align: center; color: #8b949e;
+      padding: 4rem 0; font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ GitHub Event Monitor</h1>
+  <p>Tracking pushes, pull requests &amp; merges</p>
+</header>
+
+<div class="status">
+  <div class="dot"></div>
+  <span>Live · refreshing in <span id="countdown">15</span>s</span>
+</div>
+
+<div class="feed" id="feed">
+  <div class="empty">Waiting for events…</div>
+</div>
+
+<script>
+  function describe(e) {
+    const a = `<strong>"${e.author}"</strong>`;
+    const from = e.from_branch ? `<code>${e.from_branch}</code>` : '';
+    const to   = `<code>${e.to_branch}</code>`;
+    if (e.action === 'PUSH')
+      return `${a} pushed to ${to}`;
+    if (e.action === 'PULL_REQUEST')
+      return `${a} submitted a pull request from ${from} to ${to}`;
+    if (e.action === 'MERGE')
+      return `${a} merged branch ${from} to ${to}`;
+    return 'Unknown event';
+  }
+
+  function render(events) {
+    const feed = document.getElementById('feed');
+    if (!events.length) {
+      feed.innerHTML = '<div class="empty">No events yet — push something to your repo!</div>';
+      return;
+    }
+    feed.innerHTML = events.map(e => `
+      <div class="card">
+        <span class="badge ${e.action}">${e.action.replace('_',' ')}</span>
+        <div class="body">
+          <div class="text">${describe(e)}</div>
+          <div class="time">🕐 ${e.timestamp}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  async function fetchEvents() {
+    try {
+      const res  = await fetch('/webhook/events');
+      const data = await res.json();
+      render(data);
+    } catch(err) { console.error(err); }
+  }
+
+  let secs = 15;
+  const cd = document.getElementById('countdown');
+  setInterval(() => {
+    secs--;
+    if (secs <= 0) { secs = 15; fetchEvents(); }
+    cd.textContent = secs;
+  }, 1000);
+
+  fetchEvents();
+</script>
+</body>
+</html>
