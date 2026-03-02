@@ -1,47 +1,52 @@
-# Dev Assessment - Webhook Receiver
+# webhook-repo
 
-Please use this repository for constructing the Flask webhook receiver.
+A Flask-based GitHub webhook receiver that listens to events from "action-repo", stores them in MongoDB, and displays them in a live UI that auto-refreshes every 15 seconds.
 
-*******************
+## Project Structure
+
+webhook-repo/
+├── run.py
+├── requirements.txt
+├── app/
+│   ├── __init__.py
+│   ├── extensions.py
+│   └── webhook/
+│       ├── __init__.py
+│       ├── routes.py
+│       └── templates/
+│           └── index.html
 
 ## Setup
 
-* Create a new virtual environment
+1. Clone the repository and cd into it
+2. Create virtual env: python -m venv venv
+3. Activate: venv\Scripts\activate
+4. Install: pip install -r requirements.txt
+5. Make sure MongoDB is running locally
+6. Run: python run.py — app starts at http://127.0.0.1:5000
 
-```bash
-pip install virtualenv
-```
+## API Endpoints
 
-* Create the virtual env
+POST /webhook/receiver — Receives GitHub webhook payloads  
+GET  /webhook/events   — Returns latest 20 events as JSON  
+GET  /webhook/         — Live UI dashboard  
 
-```bash
-virtualenv venv
-```
+## MongoDB Schema
 
-* Activate the virtual env
+_id         ObjectID  — MongoDB default ID  
+request_id  string    — Commit hash or PR ID  
+author      string    — GitHub username  
+action      string    — PUSH / PULL_REQUEST / MERGE  
+from_branch string    — Source branch  
+to_branch   string    — Target branch  
+timestamp   string    — Formatted UTC datetime  
 
-```bash
-source venv/bin/activate
-```
+## Application Flow
 
-* Install requirements
+action-repo → GitHub Webhook → /webhook/receiver → MongoDB
+                                                       ↑
+                                  UI polls every 15s ──┘
 
-```bash
-pip install -r requirements.txt
-```
+## Related Repositories
 
-* Run the flask application (In production, please use Gunicorn)
-
-```bash
-python run.py
-```
-
-* The endpoint is at:
-
-```bash
-POST http://127.0.0.1:5000/webhook/receiver
-```
-
-You need to use this as the base and setup the flask app. Integrate this with MongoDB (commented at `app/extensions.py`)
-
-*******************
+action-repo: https://github.com/varunbharadwaj02/action-repo
